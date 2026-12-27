@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Тренажёр английских слов</title>
+<meta name="claude:search" content="Чёрно-белый тренажёр английских слов: карточки с выбором перевода, тест на 15, 30, 50 или 100 случайных слов, аналитика результатов и свой словарь. English vocabulary quiz.">
+<style>
+:root{color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:#000;color:#fff;font:16px/1.5 system-ui,sans-serif;overflow-x:hidden}
+main{max-width:440px;margin:auto;padding:16px}
+button,textarea{font:inherit;color:#fff;background:#000;border:1px solid #444;border-radius:10px;padding:10px 12px}
+button{cursor:pointer}button:hover{border-color:#fff}
+:focus-visible{outline:2px solid #fff;outline-offset:2px}
+nav{display:flex;gap:6px;margin-bottom:20px}nav button{flex:1;padding:8px 2px;font-size:.9rem}
+[aria-pressed=true]{background:#fff;color:#000}
+#info{color:#999;text-align:center;margin:0 0 8px}
+#card{min-height:200px;display:flex;flex-direction:column;align-items:center;justify-content:center;border:1px solid #444;border-radius:20px;text-align:center;padding:16px;overflow-wrap:anywhere}
+#word{font-size:2.4rem;font-weight:600}
+#card.ok{border-color:#30d158;background:#0b3d1c;animation:right .45s .4s forwards}
+#card.bad{border-color:#ff453a;background:#4a100d;animation:left .45s 1s forwards}
+#card.in{animation:in .3s ease-out}
+@keyframes right{to{transform:translateX(130vw) rotate(25deg);opacity:0}}
+@keyframes left{to{transform:translateX(-130vw) rotate(-25deg);opacity:0}}
+@keyframes in{from{transform:scale(.92);opacity:0}}
+@media(prefers-reduced-motion:reduce){@keyframes right{to{opacity:0}}@keyframes left{to{opacity:0}}@keyframes in{from{opacity:0}}}
+#opts,#sizes{display:grid;gap:10px;margin-top:14px}
+#opts button{min-height:68px;font-size:1.25rem;text-align:left;padding:12px 18px}
+#opts b{color:#888;margin-right:14px}
+#opts .ok{background:#30d158;color:#000}#opts .bad{background:#ff453a;color:#000}
+#sizes{grid-template-columns:1fr 1fr}#sizes button{min-height:80px;font-size:1.6rem}
+#say,#again{margin-top:10px}
+textarea{width:100%;min-height:90px}
+ul{list-style:none;padding:0}li{display:flex;justify-content:space-between;align-items:center;gap:8px;border-bottom:1px solid #222;padding:8px 0}
+.nums{display:grid;grid-template-columns:repeat(3,1fr);text-align:center;color:#999}.nums b{display:block;font-size:1.8rem;color:#fff}
+#bars{display:flex;align-items:flex-end;gap:6px;height:130px;border-bottom:1px solid #444}#bars div{flex:1;max-width:36px;background:#fff;min-height:2px}
+h2{font-size:1rem;margin:24px 0 8px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<nav><button data-v="learn">Учить</button><button data-v="test">Тест</button><button data-v="stats">Аналитика</button><button data-v="dict">Словарь</button></nav>
+<section id="setup"><p id="info2">Сколько случайных слов в тесте?</p><div id="sizes"></div></section>
+<section id="quiz">
+<p id="info" aria-live="polite"></p>
+<div id="card"><span id="word"></span><button id="say">Слушать</button><button id="again"></button></div>
+<div id="opts"></div>
+</section>
+<section id="stats"></section>
+<section id="dict">
+<p>По одному слову на строку: challenge - вызов</p>
+<textarea id="input" aria-label="Новые слова"></textarea>
+<button id="add">Добавить</button>
+<p id="msg" role="status"></p>
+<ul id="list"></ul>
+</section>
+</main>
+<script>
+const $=id=>document.getElementById(id),KEY='words-v1',DAY=864e5,GAPS=[0,1,3,7,14,30];
+const b1='ability=способность;accept=принимать;accident=несчастный случай;advantage=преимущество;advice=совет;afford=позволить себе;agree=соглашаться;allow=разрешать;amount=количество;ancient=древний;announce=объявлять;apologize=извиняться;apply=подавать заявку;arrange=организовывать;arrive=прибывать;attend=посещать;attitude=отношение;avoid=избегать;behaviour=поведение;belong=принадлежать;benefit=польза;blame=винить;brave=смелый;breathe=дышать;budget=бюджет;careful=осторожный;cause=причина;celebrate=праздновать;challenge=вызов, испытание;cheap=дешёвый;choice=выбор;complain=жаловаться;confident=уверенный в себе;consider=обдумывать;contain=содержать;crowd=толпа;customer=покупатель;damage=повреждать;deadline=крайний срок;decide=решать;deliver=доставлять;describe=описывать;destroy=разрушать;develop=развивать;disappointed=разочарованный;discover=обнаруживать;distance=расстояние;earn=зарабатывать;effort=усилие;encourage=поощрять, подбадривать;environment=окружающая среда;equipment=оборудование;escape=сбегать;expect=ожидать;experience=опыт;explain=объяснять;fail=потерпеть неудачу;familiar=знакомый;forgive=прощать;generous=щедрый;goal=цель;government=правительство;guess=угадывать;habit=привычка;harmful=вредный;healthy=здоровый;honest=честный;huge=огромный;ignore=игнорировать;imagine=воображать;include=включать в себя;increase=увеличивать;injure=травмировать;invent=изобретать;journey=путешествие;knowledge=знания;lack=нехватка;lend=давать в долг;manage=справляться, руководить;mention=упоминать;mistake=ошибка;necessary=необходимый;neighbour=сосед;offer=предлагать;opinion=мнение;opportunity=возможность;patient=терпеливый;perform=выступать, выполнять;persuade=убеждать;pollution=загрязнение;prevent=предотвращать;proud=гордый;provide=обеспечивать;purpose=назначение;realise=осознавать;recognise=узнавать;recommend=рекомендовать;reduce=сокращать;refuse=отказываться;require=требовать';
+const start='achieve=достигать;borrow=брать взаймы;curious=любознательный;decline=отклонять, снижаться;eager=полный желания;fluent=беглый (о речи);gather=собирать;improve=улучшать;reliable=надёжный;struggle=бороться, с трудом справляться';
+const parse=t=>t.split(/[;\n]/).map(l=>l.match(/^\s*(.+?)\s*(?:\s-\s|—|–|=|\t)\s*(.+?)\s*$/)).filter(Boolean).map(m=>({w:m[1],t:m[2],box:0,due:0}));
+const load=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}};
+const store=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+let words=load(KEY);
+if(!Array.isArray(words))words=parse(start);
+if(!load('b1-v1')){const have=new Set(words.map(x=>x.w.toLowerCase()));words.push(...parse(b1).filter(x=>!have.has(x.w)));store(KEY,words);store('b1-v1',1)}
+let history=load('tests-v1');if(!Array.isArray(history))history=[];
+let view='learn',cur=null,test=null,timer;
+const mix=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const el=(tag,text)=>{const e=document.createElement(tag);e.textContent=text;return e};
+const pct=r=>Math.round(r.ok/r.total*100);
+function show(v){
+  clearTimeout(timer);view=v;
+  document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v));
+  $('setup').hidden=!(v==='test'&&!test);
+  $('quiz').hidden=!(v==='learn'||(v==='test'&&test));
+  $('stats').hidden=v!=='stats';$('dict').hidden=v!=='dict';
+  if(!$('quiz').hidden)next();
+  if(v==='stats')stats();
+  if(v==='dict')list();
+}
+function next(){
+  const testing=view==='test',c=$('card');
+  c.className='';void c.offsetWidth;c.className='in';$('opts').replaceChildren();
+  if(testing){
+    cur=test.items[test.i]||null;
+    $('info').textContent=cur?`Вопрос ${test.i+1} из ${test.items.length}`:'Результат сохранён';
+  }else{
+    const due=words.filter(x=>x.due<=Date.now()).sort((a,b)=>a.due-b.due);
+    cur=due.find(x=>x!==cur)||due[0]||null;
+    $('info').textContent=`К повторению: ${due.length}`;
+  }
+  $('word').textContent=cur?cur.w:testing?`${test.ok} из ${test.items.length} (${Math.round(test.ok/test.items.length*100)}%)`:'Готово';
+  $('say').hidden=!cur;$('again').hidden=!!cur;
+  $('again').textContent=testing?'Новый тест':'Повторить всё';
+  if(!cur){
+    if(testing&&test.missed.length)$('opts').append(el('p','Ошибки: '+test.missed.map(x=>`${x.w} (${x.t})`).join('; ')));
+    return;
+  }
+  const wrong=[...new Set(mix([...words,...parse(b1)]).map(x=>x.t))].filter(t=>t!==cur.t).slice(0,3);
+  mix([cur.t,...wrong]).forEach((t,i)=>{
+    const b=el('button',t);b.prepend(el('b','ABCD'[i]));b.dataset.t=t;
+    b.onclick=()=>answer(b);$('opts').append(b);
+  });
+}
+function answer(btn){
+  const ok=btn.dataset.t===cur.t;
+  [...$('opts').children].forEach(b=>{b.disabled=true;if(b.dataset.t===cur.t)b.className='ok'});
+  if(!ok)btn.className='bad';
+  $('card').className=ok?'ok':'bad';
+  if(view==='learn'){
+    cur.box=ok?Math.min(cur.box+1,5):0;cur.due=ok?Date.now()+GAPS[cur.box]*DAY:Date.now();
+  }else{
+    test.i++;
+    if(ok)test.ok++;else{test.missed.push(cur);cur.box=0;cur.due=0}
+    if(test.i===test.items.length){
+      history.push({date:Date.now(),ok:test.ok,total:test.i,missed:test.missed.map(x=>x.w)});
+      store('tests-v1',history);
+    }
+  }
+  store(KEY,words);timer=setTimeout(next,ok?900:1500);
+}
+function stats(){
+  const s=$('stats');s.replaceChildren();
+  if(!history.length){s.append(el('p','Пока нет результатов. Пройдите первый тест.'));return}
+  const nums=el('div','');nums.className='nums';
+  [['Тестов',history.length],['В среднем',Math.round(history.reduce((a,r)=>a+pct(r),0)/history.length)+'%'],['Лучший',Math.max(...history.map(pct))+'%']].forEach(([n,v])=>{const d=el('div',n);d.prepend(el('b',v));nums.append(d)});
+  const bars=el('div','');bars.id='bars';
+  history.slice(-10).forEach(r=>{const d=el('div','');d.style.height=pct(r)+'%';d.title=pct(r)+'%';bars.append(d)});
+  const count={};history.forEach(r=>r.missed.forEach(w=>count[w]=(count[w]||0)+1));
+  const hard=el('ul','');
+  Object.entries(count).sort((a,b)=>b[1]-a[1]).slice(0,10).forEach(([w,n])=>{const li=el('li','');li.append(el('span',w),el('span','ошибок: '+n));hard.append(li)});
+  const log=el('ul','');
+  [...history].reverse().slice(0,20).forEach(r=>{const li=el('li','');li.append(el('span',new Date(r.date).toLocaleString('ru-RU',{dateStyle:'short',timeStyle:'short'})),el('span',`${r.ok}/${r.total} · ${pct(r)}%`));log.append(li)});
+  s.append(nums,el('h2','Последние 10 тестов, %'),bars);
+  if(hard.children.length)s.append(el('h2','Трудные слова'),hard);
+  s.append(el('h2','История'),log);
+}
+function list(){
+  $('list').replaceChildren(...words.map(x=>{
+    const li=el('li',''),b=el('button','Удалить');
+    b.onclick=()=>{words=words.filter(y=>y!==x);store(KEY,words);list()};
+    li.append(el('span',`${x.w} — ${x.t}`),b);return li;
+  }));
+}
+[15,30,50,100].forEach(n=>{const b=el('button',n);b.onclick=()=>{
+  if(!words.length){$('info2').textContent='Словарь пуст: сначала добавьте слова';return}
+  test={items:mix(words).slice(0,n),i:0,ok:0,missed:[]};show('test')};$('sizes').append(b)});
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>show(b.dataset.v));
+$('again').onclick=()=>{if(view==='test'){test=null;show('test')}else{words.forEach(x=>x.due=0);store(KEY,words);next()}};
+$('say').onclick=()=>{if(!cur||!window.speechSynthesis)return;const u=new SpeechSynthesisUtterance(cur.w);u.lang='en-US';speechSynthesis.cancel();speechSynthesis.speak(u)};
+$('add').onclick=()=>{
+  const fresh=parse($('input').value).filter(n=>!words.some(x=>x.w.toLowerCase()===n.w.toLowerCase()));
+  if(!fresh.length){$('msg').textContent='Новых слов не найдено. Формат: слово - перевод';return}
+  words.push(...fresh);$('input').value='';$('msg').textContent=`Добавлено: ${fresh.length}`;store(KEY,words);list();
+};
+show('learn');
+</script>
+</body>
+</html>
